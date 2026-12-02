@@ -7,6 +7,19 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.13.3] — 2026-12-02 — a hold holds
+
+Patch release. Two fixes from the December family review, both about a run reporting more than it did.
+
+### Fixed
+
+- **`cart-run.js finish --result merged` refuses a dependent whose dependency has not merged.** `start` stacks a dependent on a hold item's branch, but `finish` refused only when the dependency's status was exactly `held`. A hold item that was parked, building, pending or stopped let its dependent merge, hold commits included. `finish merged` now refuses unless the dependency is a `go` item whose own status is `merged`, and says to finish the dependent as `held`, or `parked` when the dependency was parked.
+- **`/build` and the unattended close-out never report the vibe-sec gate as passed without an audit of the gated tree.** `/vibe-sec:gate` does not scan; it reads the state of the last `/vibe-sec:audit`. Cart ran the gate alone and took exit 0 as a pass for code no audit had seen. `build/SKILL.md`, `unattended-run.md` and the run report template now say: run the audit in the tree being gated first, word an exit 0 as "passed on an audit run at <time> in <tree>", and report the gate as "not evaluated", with the reason, when the audit was not run there or the gate exits 2.
+
+### Changed
+
+- `/evolve-cart`'s example of quoting a `process-notes.md` source uses a home-relative path. The old example carried a personal user path, the row the marketplace promotion checklist's burn-down list held against this plugin.
+
 ## [1.13.2] — 2026-10-17 — build on current code
 
 Patch release. A `/take` run cut its branches from whatever was checked out. On 2026-10-17 that was a feature branch 424 commits behind `main`, so the run built and verified against month-old code and produced a PR that conflicted and could not be tested. Most checkouts in a busy estate sit a few commits behind without anyone noticing.
