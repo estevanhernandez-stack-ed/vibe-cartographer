@@ -8,7 +8,7 @@ N merged, N held, N parked, N stopped.
 ## Ready to push
 - **Integration branch:** `cart/[slug]` (base `[sha]`)
 - **Commits:** [N commits, one per merged item, listed oneline]
-- **Checks:** [Per item or overall: command, result. Close-out gates (vibe-test, vibe-sec) and their findings, or the logged fallback.]
+- **Checks:** [Per item or overall: command, result. Close-out gates (vibe-test, vibe-sec) and their findings, or the logged fallback. The vibe-sec gate is never a bare "passed": write "passed on an audit run at `<time>` in `<tree>`", or "not evaluated: `<reason>`" when no audit ran in the gated tree or the gate exited 2.]
 
 To push and open the PR(s):
 ```bash

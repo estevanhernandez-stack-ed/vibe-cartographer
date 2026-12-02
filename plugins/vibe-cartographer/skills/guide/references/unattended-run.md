@@ -92,6 +92,8 @@ Environment problems are not item failures and do not count toward the two-failu
 
 Close-out: run the vibe-test and vibe-sec gates once, on the integration branch, when installed. A failing gate is a finding in the morning report. It never stops the run and never reverts a merge. Gate exit `2` or not runnable: same fallback, logged.
 
+The vibe-sec gate does not scan: it reads what the last `/vibe-sec:audit` wrote. Run `/vibe-sec:audit` in the integration worktree first, then the gate from that same worktree. Report an exit 0 as "passed on an audit run at `<time>` in `<tree>`". If the audit was not run there, or the gate exits `2`, report the security gate as "not evaluated" with the reason, never as passed. The fallback's result does not stand in for it.
+
 ## Resume and state.json
 
 Workers write results to disk before verifying. A re-invocation on a run folder resumes at the first item that isn't terminal. Terminal statuses: `merged`, `held`, `parked`, `stopped`. Non-terminal: `pending`, `building`. A `building` item resumes from its branch as it stands; do not recut it.
