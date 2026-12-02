@@ -14,6 +14,8 @@
 //   3. Command/skill parity: every command has a skill, every skill has a command,
 //      except internal skills.
 //   4. package.json version equals .claude-plugin/plugin.json version.
+//   5. Security gate wording: every file that tells Cart how to run or report the
+//      vibe-sec gate says to audit the gated tree first and how to word the result.
 const fs = require('fs');
 const path = require('path');
 
@@ -140,6 +142,23 @@ const readVersion = (f) => {
 };
 const pv = readVersion(pkgFile), lv = readVersion(plugFile);
 if (pv !== undefined && lv !== undefined && pv !== lv) fail(plugFile, `version pair drift: package.json ${pv} vs plugin.json ${lv}`);
+
+// --- security gate wording
+// /vibe-sec:gate does not scan; it reads the state of the last /vibe-sec:audit. Its exit 0
+// speaks only for the tree that audit saw, so Cart must never report it as a bare pass.
+const SEC_GATE_WORDING = [
+  ['skills/build/SKILL.md', ['/vibe-sec:audit', 'passed on an audit run at', 'not evaluated']],
+  ['skills/guide/references/unattended-run.md', ['/vibe-sec:audit', 'passed on an audit run at', 'not evaluated']],
+  ['skills/guide/templates/run-report-template.md', ['passed on an audit run at', 'not evaluated']],
+];
+for (const [rel, phrases] of SEC_GATE_WORDING) {
+  const file = path.join(pluginRoot, rel);
+  let text;
+  try { text = fs.readFileSync(file, 'utf8'); } catch (e) { fail(file, `unreadable (${e.message})`); continue; }
+  for (const p of phrases) {
+    if (!text.includes(p)) fail(file, `security gate wording: must say "${p}" (the vibe-sec gate reads a cached audit, it does not scan)`);
+  }
+}
 
 if (errors.length) {
   console.error(errors.map(e => 'FAIL ' + e).join('\n'));

@@ -373,7 +373,12 @@ function cmdFinish(a) {
     if (item.stop_class !== 'go') throw new CartError(`item ${item.n} is ${item.stop_class}-class; it cannot merge unattended`);
     if (item.on) {
       const dep = itemOf(state, item.on);
-      if (dep.status === 'held') throw new CartError(`item ${item.n} builds on held item ${dep.n}; finish it as held`);
+      // Only a go dependency that has itself merged is on the integration branch. A hold
+      // dependency in any status, or a go one still pending, building, parked or stopped, is not.
+      if (dep.stop_class !== 'go' || dep.status !== 'merged') {
+        const as = dep.status === 'parked' ? 'parked' : 'held';
+        throw new CartError(`item ${item.n} depends on item ${dep.n} (${dep.stop_class}-class, ${dep.status}); only a go item that has merged lets its dependent merge. Finish it as ${as}`);
+      }
     }
     git(state.integration_worktree, 'merge', '--no-ff', '-m', `merge: item ${pad(item.n)} ${item.slug}`, item.branch);
     if (item.worktree && fs.existsSync(item.worktree)) git(state.repo, 'worktree', 'remove', '--force', item.worktree);

@@ -92,6 +92,8 @@ Environment problems are not item failures and do not count toward the two-failu
 
 Close-out: run the vibe-test and vibe-sec gates once, on the integration branch, when installed. A failing gate is a finding in the morning report. It never stops the run and never reverts a merge. Gate exit `2` or not runnable: same fallback, logged.
 
+The vibe-sec gate does not scan: it reads what the last `/vibe-sec:audit` wrote. Run `/vibe-sec:audit` in the integration worktree first, then the gate from that same worktree. Report an exit 0 as "passed on an audit run at `<time>` in `<tree>`". If the audit was not run there, or the gate exits `2`, report the security gate as "not evaluated" with the reason, never as passed. The fallback's result does not stand in for it.
+
 ## Resume and state.json
 
 Workers write results to disk before verifying. A re-invocation on a run folder resumes at the first item that isn't terminal. Terminal statuses: `merged`, `held`, `parked`, `stopped`. Non-terminal: `pending`, `building`. A `building` item resumes from its branch as it stands; do not recut it.
@@ -161,7 +163,7 @@ When told, push the integration branch (plus any approved `hold` branches, merge
 | `add-item --run <runDir> --slug <s> --stop-class go\|hold\|stop [--title <t>] [--on <N>]` | Appends an item. `--on` marks a dependency; a dependent of a `hold` item builds on the hold branch. |
 | `start --run <runDir> --item <N>` | Creates the item branch and its worktree (short path, one retry, never the builder's tree) and returns the worktree path. Re-entering a `building` item returns its existing worktree, or re-creates it on its branch if the folder was deleted. Refuses `stop` items, and refuses (exit 1, nothing parked) a path that exists but is not the item's worktree. |
 | `check --run <runDir> --item <N> --command <cmd> --result pass\|fail\|error` | Records a check. Two `fail` results park the item; `error` is environmental and doesn't count. |
-| `finish --run <runDir> --item <N> --result merged\|held\|parked\|stopped [--reason <r>]` | `merged` merges locally into the integration branch and removes the item worktree; it refuses `hold`/`stop` items and dependents of a held item. |
+| `finish --run <runDir> --item <N> --result merged\|held\|parked\|stopped [--reason <r>]` | `merged` merges locally into the integration branch and removes the item worktree; it refuses `hold`/`stop` items and any dependent whose dependency has not itself merged (finish that one `held`, or `parked` if its dependency was parked). |
 | `resume --run <runDir>` | Returns the first non-terminal item, or `done: true`. |
 | `status --run <runDir>` | Tally and per-item summary for `report.md`. |
 | `cleanup --run <runDir> [--include-held]` | After review. Refuses while any item is `pending` or `building`. Removes this run's worktrees through git without forcing (a dirty or busy one is kept and reported), deletes merged item branches, deletes the integration branch only once another branch or a remote holds its tip, and keeps `held` and `parked` branches unless `--include-held`. Removes the run's own worktree root only when empty. Records the result in `state.json`. |
