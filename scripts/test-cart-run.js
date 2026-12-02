@@ -108,8 +108,93 @@ test('hold item is built but cannot merge; its dependent stacks on it and is hel
   cart('finish', '--run', runDir, '--item', '1', '--result', 'held');
   const d = cart('start', '--run', runDir, '--item', '2');
   assert.ok(fs.existsSync(path.join(d.worktree, 'auth.txt')), 'dependent builds on the hold branch');
-  assert.match(cartFails('finish', '--run', runDir, '--item', '2', '--result', 'merged').stderr, /held item 1/);
+  assert.match(cartFails('finish', '--run', runDir, '--item', '2', '--result', 'merged').stderr, /item 1 \(hold-class, held\).*Finish it as held/);
   assert.strictEqual(sh(r, 'git', 'rev-parse', 'cart/hold'), sh(r, 'git', 'rev-parse', 'main'), 'integration untouched');
+});
+
+// Drives item 1 into a status the way a run gets it there. `parked` comes from two failed checks.
+function driveItemOne(runDir, status) {
+  if (status === 'pending') return;
+  const s = cart('start', '--run', runDir, '--item', '1');
+  commitIn(s.worktree, 'dep.txt', 'dependency work\n');
+  if (status === 'building') return;
+  if (status === 'parked') {
+    for (let i = 0; i < 2; i++) cart('check', '--run', runDir, '--item', '1', '--command', 'npm test', '--result', 'fail');
+    return;
+  }
+  cart('finish', '--run', runDir, '--item', '1', '--result', status);
+}
+
+function dependentRun(depClass, status) {
+  const r = repo();
+  const slug = `dep-${depClass}-${status}`;
+  const { runDir } = cart('init', '--repo', r, '--slug', slug);
+  cart('add-item', '--run', runDir, '--slug', 'first', '--stop-class', depClass);
+  cart('add-item', '--run', runDir, '--slug', 'audit-log', '--stop-class', 'go', '--on', '1');
+  driveItemOne(runDir, status);
+  assert.strictEqual(stateOf(runDir).items[0].status, status);
+  return { r, runDir, depClass, integration: `cart/${slug}` };
+}
+
+function assertDependentRefused({ r, runDir, depClass, integration }, status, finishAs) {
+  const f = cartFails('finish', '--run', runDir, '--item', '2', '--result', 'merged');
+  assert.strictEqual(f.code, 1);
+  assert.match(f.stderr, new RegExp(`item 1 \\(${depClass}-class, ${status}\\).*Finish it as ${finishAs}`));
+  assert.strictEqual(sh(r, 'git', 'rev-parse', integration), sh(r, 'git', 'rev-parse', 'main'), 'integration untouched');
+  assert.notStrictEqual(stateOf(runDir).items[1].status, 'merged');
+}
+
+for (const status of ['held', 'parked', 'building', 'stopped']) {
+  test(`a go dependent of a ${status} hold item cannot merge the hold commits`, () => {
+    const run = dependentRun('hold', status);
+    const d = cart('start', '--run', run.runDir, '--item', '2');
+    assert.ok(fs.existsSync(path.join(d.worktree, 'dep.txt')), 'dependent builds on the hold branch');
+    commitIn(d.worktree, 'audit.txt', 'audit\n');
+    cart('check', '--run', run.runDir, '--item', '2', '--command', 'npm test', '--result', 'pass');
+    assertDependentRefused(run, status, status === 'parked' ? 'parked' : 'held');
+  });
+}
+
+test('a go dependent of a pending hold item cannot merge', () => {
+  // The hold branch does not exist yet, so the dependent has nothing to build on. The refusal
+  // must come from the dependency rule (exit 1), not from git failing on a missing branch (exit 2).
+  assertDependentRefused(dependentRun('hold', 'pending'), 'pending', 'held');
+});
+
+test('a hold dependency keeps its dependent out even if state.json says it merged', () => {
+  const run = dependentRun('hold', 'held');
+  const d = cart('start', '--run', run.runDir, '--item', '2');
+  commitIn(d.worktree, 'audit.txt', 'audit\n');
+  // The helper never records a hold item as merged; this state is hand-edited.
+  const file = path.join(run.runDir, 'state.json');
+  const state = stateOf(run.runDir);
+  state.items[0].status = 'merged';
+  fs.writeFileSync(file, JSON.stringify(state, null, 2));
+  const f = cartFails('finish', '--run', run.runDir, '--item', '2', '--result', 'merged');
+  assert.strictEqual(f.code, 1);
+  assert.match(f.stderr, /item 1 \(hold-class, merged\).*Finish it as held/);
+  assert.strictEqual(sh(run.r, 'git', 'rev-parse', run.integration), sh(run.r, 'git', 'rev-parse', 'main'), 'integration untouched');
+});
+
+for (const status of ['parked', 'building', 'pending', 'stopped']) {
+  test(`a dependent of a ${status} go item cannot merge`, () => {
+    const run = dependentRun('go', status);
+    const d = cart('start', '--run', run.runDir, '--item', '2');
+    commitIn(d.worktree, 'audit.txt', 'audit\n');
+    cart('check', '--run', run.runDir, '--item', '2', '--command', 'npm test', '--result', 'pass');
+    assertDependentRefused(run, status, status === 'parked' ? 'parked' : 'held');
+  });
+}
+
+test('a dependent of a merged go item still merges', () => {
+  const run = dependentRun('go', 'merged');
+  const d = cart('start', '--run', run.runDir, '--item', '2');
+  assert.ok(fs.existsSync(path.join(d.worktree, 'dep.txt')), 'dependent is cut from the integration tip');
+  commitIn(d.worktree, 'audit.txt', 'audit\n');
+  cart('check', '--run', run.runDir, '--item', '2', '--command', 'npm test', '--result', 'pass');
+  const f = cart('finish', '--run', run.runDir, '--item', '2', '--result', 'merged');
+  assert.strictEqual(f.item.status, 'merged');
+  assert.strictEqual(sh(run.r, 'git', 'ls-tree', '--name-only', run.integration), 'a.txt\naudit.txt\ndep.txt');
 });
 
 test('stop item cannot start', () => {
