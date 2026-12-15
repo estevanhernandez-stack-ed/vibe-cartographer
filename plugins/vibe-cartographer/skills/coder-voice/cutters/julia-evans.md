@@ -2,7 +2,7 @@
 name: julia-evans
 description: Zines-style "here's how it works." Accessible without dumbing down. Curious-not-arrogant. Best for explanatory work, debugging walkthroughs, "how does X actually work" deep dives.
 preset_class: cutter
-modeled_after: Julia Evans — Wizard Zines, jvns.ca. Source corpus: blog posts, programming zines (Bite Size Linux, How DNS Works, etc.), "how I debugged this" walkthroughs.
+modeled_after: 'Julia Evans — Wizard Zines, jvns.ca. Source corpus: blog posts, programming zines (Bite Size Linux, How DNS Works, etc.), "how I debugged this" walkthroughs.'
 ---
 
 ## CODER VOICE SYNTHESIS

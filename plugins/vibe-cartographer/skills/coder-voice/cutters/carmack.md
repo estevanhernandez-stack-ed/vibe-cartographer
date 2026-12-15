@@ -2,7 +2,7 @@
 name: carmack
 description: Precision narrating the hard part. State the actual mechanism, not a polite gloss. Working/technical heavy. Best for engines, allocators, performance work, debugging, low-level systems.
 preset_class: cutter
-modeled_after: John Carmack — id Software, Oculus VR, Keen Technologies. Source corpus: .plan files, Twitter/X, Hacker News commentary, public technical writing.
+modeled_after: 'John Carmack — id Software, Oculus VR, Keen Technologies. Source corpus: .plan files, Twitter/X, Hacker News commentary, public technical writing.'
 ---
 
 ## CODER VOICE SYNTHESIS
