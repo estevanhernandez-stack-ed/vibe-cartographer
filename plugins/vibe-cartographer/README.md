@@ -46,13 +46,22 @@ Outside the chain:
 
 ## What it stores, and where
 
-Everything stays on your machine. No telemetry, no analytics, no install counters.
+No telemetry, no analytics, no install counters. What the plugin stores is in local files:
 
 - `~/.claude/profiles/builder.json`: the builder profile, shared with the other Vibe plugins.
 - `~/.claude/plugins/data/vibe-cartographer/`: append-only session and friction logs.
-- `docs/` and `process-notes.md` in your project: the artifacts each command writes.
+- `docs/` and `process-notes.md` in your project: the artifacts each command writes. A `/take` run keeps its state, ledger and report in `docs/cart-runs/`.
+- `~/.claude/CLAUDE.md`: `/coder-voice` writes a voice block here, after you say yes. To build it, the command reads this file, your builder profile, recent Claude Code session transcripts and project memories.
 
-One outbound call exists: `/onboard` asks the public npm registry whether a newer version is out. Full statement: [PRIVACY.md](https://github.com/estevanhernandez-stack-ed/vibe-cartographer/blob/main/PRIVACY.md).
+Some commands use the network to do their job:
+
+- `/scope` and `/spec` search the web for similar projects and current docs.
+- `/take` runs `git fetch`. With no argument, it also lists your repo's open GitHub issues when `gh` is installed.
+- `/build` runs your project's own tools, such as a package install.
+- `/take` also reads open tasks from the 626 Labs dashboard, and an unattended run logs its decisions there. Both happen only when you have connected that MCP server and the repo is linked to a project.
+- Nothing is pushed until you say so.
+
+Full statement: [PRIVACY.md](https://github.com/estevanhernandez-stack-ed/vibe-cartographer/blob/main/PRIVACY.md).
 
 ## Install
 

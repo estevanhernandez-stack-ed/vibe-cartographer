@@ -7,6 +7,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- **`PRIVACY.md` and the plugin README describe the network use the plugin really has.** Both named one outbound call, an npm version check in `/onboard`, which was removed in June 2026. Neither named the calls that exist: web search in `/scope` and `/spec`, `git fetch` and `gh issue list` in `/take`, and the 626 Labs dashboard when you have connected it. No command changed what it reads, writes or sends.
+- Both pages now list `docs/cart-runs/` and what `/coder-voice` reads and writes.
+
 ## [1.13.4] — 2026-12-15 — clean under a strict parser
 
 Patch release. Packaging only: no command or skill changes how it runs. These are the file format fixes the Claude plugin directory asked for.
