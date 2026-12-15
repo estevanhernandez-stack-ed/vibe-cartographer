@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.13.4] — 2026-12-15 — clean under a strict parser
+
+Patch release. Packaging only: no command or skill changes how it runs. These are the file format fixes the Claude plugin directory asked for.
+
 ### Fixed
 
 - **Four coder-voice cutters parse as strict YAML.** The `modeled_after` value in `bret-victor.md`, `carmack.md`, `dhh.md` and `julia-evans.md` held an unquoted `Source corpus: ...`, which a strict parser reads as a nested mapping and rejects. The values are now single-quoted. The Claude plugin directory refused the plugin on these four files.
@@ -15,6 +19,11 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Added
 
 - **`plugins/vibe-cartographer/README.md`.** The plugin folder had no README of its own, so an install from the folder shipped without one. It covers the commands, the folder layout, what the plugin stores and where, and the one outbound call.
+- **A listing icon** at `.claude-plugin/icon.png`.
+
+### Changed
+
+- `scripts/check-plugin.js` checks the frontmatter of every Markdown file in the plugin folder, not only SKILL and command files. It now also fails text after a closed `[...]` value and values that start with a character YAML reserves.
 
 ## [1.13.3] — 2026-12-02 — a hold holds
 
