@@ -1,5 +1,5 @@
-# Normalize line endings to LF on commit, checkout as native
-* text=auto
+# Normalize line endings to LF on commit and on checkout
+* text=auto eol=lf
 
 # Force LF for markdown and config files (cross-platform consistency)
 *.md text eol=lf
