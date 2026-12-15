@@ -7,6 +7,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- **Four coder-voice cutters parse as strict YAML.** The `modeled_after` value in `bret-victor.md`, `carmack.md`, `dhh.md` and `julia-evans.md` held an unquoted `Source corpus: ...`, which a strict parser reads as a nested mapping and rejects. The values are now single-quoted. The Claude plugin directory refused the plugin on these four files.
+- **`.gitattributes` pins LF on checkout.** `* text=auto` alone lets a Windows checkout produce CRLF files, and the plugin directory stops its scan on that rule. It now reads `* text=auto eol=lf`.
+
+### Added
+
+- **`plugins/vibe-cartographer/README.md`.** The plugin folder had no README of its own, so an install from the folder shipped without one. It covers the commands, the folder layout, what the plugin stores and where, and the one outbound call.
+
 ## [1.13.3] — 2026-12-02 — a hold holds
 
 Patch release. Two fixes from the December family review, both about a run reporting more than it did.
