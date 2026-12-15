@@ -10,7 +10,9 @@
 //      SKILLs need name + description; commands need description (they carry no name).
 //   2. Frontmatter values that would fail YAML parsing (issue #1): unescaped inner
 //      double quotes in a double-quoted scalar, ": " inside an unquoted plain scalar,
-//      tab indentation.
+//      tab indentation, text after a closed flow sequence, a reserved first
+//      character. Every other Markdown file with frontmatter gets the same
+//      value checks, because the Claude plugin directory parses them all.
 //   3. Command/skill parity: every command has a skill, every skill has a command,
 //      except internal skills.
 //   4. package.json version equals .claude-plugin/plugin.json version.
@@ -43,6 +45,7 @@ function parseFrontmatter(file) {
   if (end < 0) { fail(file, 'frontmatter unterminated (no closing ---)'); return null; }
   const fm = {};
   let key = null;
+  let plain = false;
   for (let i = 1; i < end; i++) {
     const line = lines[i];
     const ln = i + 1;
@@ -53,8 +56,10 @@ function parseFrontmatter(file) {
       key = m[1];
       const val = (m[2] || '').trim();
       fm[key] = val;
+      plain = isPlain(val);
       checkScalar(file, ln, key, val);
     } else if (/^\s/.test(line) && key) {
+      if (plain) checkContinuation(file, ln, key, line);
       fm[key] += (fm[key] ? ' ' : '') + line.trim(); // block/continuation content
     } else {
       fail(file, `line ${ln}: not a "key: value" frontmatter line: ${line.slice(0, 60)}`);
@@ -80,9 +85,45 @@ function checkScalar(file, ln, key, val) {
   } else if (c === "'") {
     const m = /^'(?:[^']|'')*'\s*(#.*)?$/.exec(val);
     if (!m) fail(file, `line ${ln}: ${key}: malformed single-quoted string (double inner ' as '')`);
-  } else if (!'>|[{&*!%@`'.includes(c) && val !== '~') {
+  } else if (c === '[' || c === '{') {
+    checkFlow(file, ln, key, val);
+  } else if ('@`*%!'.includes(c) || /^-(\s|$)/.test(val)) {
+    fail(file, `line ${ln}: ${key}: value starts with "${c}", which YAML reserves (quote the value)`);
+  } else if (c === '>' || c === '|') {
+    if (!/^[>|][+-]?[1-9]?[+-]?\s*(#.*)?$/.test(val)) fail(file, `line ${ln}: ${key}: text on the same line as the block scalar marker "${c}" (move it to the next line, indented)`);
+  } else if (c !== '&' && val !== '~') {
     if (/:(\s|$)/.test(val)) fail(file, `line ${ln}: ${key}: plain scalar contains ": " (quote the value)`);
   }
+}
+
+// A flow sequence or mapping that closes on its line must have nothing after
+// it but a comment. "[--a] [--b]" is a sequence that ends at the first "]",
+// and a strict parser rejects the text that follows.
+function checkFlow(file, ln, key, val) {
+  let depth = 0, quote = null, prev = '', i = 0;
+  for (; i < val.length; i++) {
+    const ch = val[i];
+    if (quote) {
+      if (quote === '"' && ch === '\\') { i++; continue; }
+      if (ch === quote) { quote = null; prev = ch; }
+      continue;
+    }
+    if ((ch === '"' || ch === "'") && '[{,:'.includes(prev)) { quote = ch; continue; }
+    if (ch === '[' || ch === '{') depth++;
+    else if (ch === ']' || ch === '}') { depth--; if (depth === 0) break; }
+    if (ch !== ' ') prev = ch;
+  }
+  if (i >= val.length) return; // not closed on this line: it may continue on the next
+  const rest = val.slice(i + 1).trim();
+  if (rest && !rest.startsWith('#')) fail(file, `line ${ln}: ${key}: text after the closing "${val[i]}" (quote the whole value)`);
+}
+
+// True when a value opens a plain scalar, the only style whose continuation
+// lines may not hold ": ".
+const isPlain = (val) => !!val && !'>|"\'[{&!'.includes(val[0]);
+
+function checkContinuation(file, ln, key, line) {
+  if (/:(\s|$)/.test(line.trim())) fail(file, `line ${ln}: ${key}: continuation line of a plain scalar contains ": " (quote the value or use a block scalar)`);
 }
 
 function listDirs(dir) {
@@ -158,6 +199,52 @@ for (const [rel, phrases] of SEC_GATE_WORDING) {
   for (const p of phrases) {
     if (!text.includes(p)) fail(file, `security gate wording: must say "${p}" (the vibe-sec gate reads a cached audit, it does not scan)`);
   }
+}
+
+// --- every other Markdown file with frontmatter
+// The Claude plugin directory reads the frontmatter of every Markdown file in
+// the plugin folder with a strict YAML parser, not only SKILL.md and commands.
+// A file that opens with "---" but holds no "key:" line first is a rule, not
+// frontmatter, and is skipped.
+function walkMarkdown(dir, out) {
+  for (const d of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (d.name === 'node_modules' || d.name === '.git') continue;
+    const p = path.join(dir, d.name);
+    if (d.isDirectory()) walkMarkdown(p, out);
+    else if (d.isFile() && d.name.toLowerCase().endsWith('.md')) out.push(p);
+  }
+  return out;
+}
+function checkOtherFrontmatter(file) {
+  const lines = fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/);
+  if (lines[0].trimEnd() !== '---') return;
+  let end = -1;
+  for (let i = 1; i < lines.length; i++) if (lines[i].trimEnd() === '---') { end = i; break; }
+  if (end < 0) return;
+  const keyLine = /^([A-Za-z0-9_.-]+):(?:\s+(.*)|\s*)$/;
+  const first = lines.slice(1, end).find((l) => l.trim() && !/^\s*#/.test(l));
+  if (!first || !keyLine.test(first)) return;
+  let key = null;
+  let plain = false;
+  for (let i = 1; i < end; i++) {
+    const line = lines[i];
+    if (/^[ ]*\t/.test(line)) fail(file, `line ${i + 1}: tab indentation in frontmatter`);
+    if (!line.trim() || /^\s*#/.test(line)) continue;
+    const m = keyLine.exec(line);
+    if (m && !/^\s/.test(line)) {
+      key = m[1];
+      const val = (m[2] || '').trim();
+      plain = isPlain(val);
+      checkScalar(file, i + 1, key, val);
+    } else if (/^\s/.test(line) && key && plain) {
+      checkContinuation(file, i + 1, key, line);
+    }
+  }
+}
+for (const file of walkMarkdown(pluginRoot, [])) {
+  const rel = path.relative(pluginRoot, file).split(path.sep).join('/');
+  if (/^skills\/[^/]+\/SKILL\.md$/.test(rel) || /^commands\/[^/]+\.md$/.test(rel)) continue; // parsed above
+  checkOtherFrontmatter(file);
 }
 
 if (errors.length) {
